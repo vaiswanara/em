@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="e-Samsara" />
+  <title>e-Samsara Mobile</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <img src="./logo.png" alt="e-Samsara" class="brand-logo-img" />
+        <div class="brand-text">
+          <div class="brand-title">e-Samsara Mobile</div>
+          <div class="brand-sub" id="masters-status">Default Masters (Tap Sync)</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn-icon-top" id="btn-toggle-theme" title="Toggle Light / Dark Mode">🌙</button>
+        <button type="button" class="btn-sync" id="btn-open-sync" title="Sync Ledgers & Accounts">🔄 Sync</button>
+      </div>
+      <input type="file" id="masters-file-input" accept=".json,application/json" style="display: none;" />
+    </header>
+
+    <!-- Main 2 Tabs -->
+    <nav class="main-tabs" role="tablist">
+      <button type="button" class="main-tab active" id="tab-btn-entry" data-tab="entry">✏️ Entry</button>
+      <button type="button" class="main-tab" id="tab-btn-saved" data-tab="saved">
+        📋 Saved Entries <span class="tab-badge" id="tab-pending-badge">0</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: ENTRY PAGE (Full-screen clean layout) -->
+    <section id="tab-entry" class="tab-panel active">
+      <div class="type-tabs" id="type-tabs">
+        <button type="button" class="type-tab active payment" data-type="Payment">💸 Payment</button>
+        <button type="button" class="type-tab receipt" data-type="Receipt">💰 Receipt</button>
+        <button type="button" class="type-tab contra" data-type="Contra">🔄 Contra</button>
+      </div>
+
+      <form id="entry-form" class="entry-form-full" autocomplete="off">
+        <input type="hidden" id="editing-id" value="" />
+
+        <div class="row-2">
+          <div class="field">
+            <label for="entry-date">Date</label>
+            <input type="date" id="entry-date" required />
+          </div>
+          <div class="field">
+            <label for="entry-account">Account (Cash / Bank)</label>
+            <select id="entry-account" required></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="entry-ledger" id="ledger-label">Particulars (Expense / Party Ledger)</label>
+          <div class="autocomplete-wrap">
+            <input type="text" id="entry-ledger" placeholder="Type to search ledger..." required />
+            <div class="autocomplete-list" id="ledger-dropdown"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="entry-amount">Amount (₹)</label>
+          <input type="number" id="entry-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" required />
+        </div>
+
+        <div class="field">
+          <label for="entry-narration">Narration (Optional)</label>
+          <input type="text" id="entry-narration" placeholder="Notes / UPI ref..." />
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" id="btn-cancel-edit" style="display: none;">Cancel</button>
+          <button type="submit" class="btn-primary" id="btn-save-entry">➕ Save Entry</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 2: SAVED ENTRIES PAGE -->
+    <section id="tab-saved" class="tab-panel">
+      <div class="saved-summary">
+        <div class="sum-item">
+          <span class="sum-lbl">Paid (Dr)</span>
+          <span class="sum-val neg" id="sum-paid">₹ 0.00</span>
+        </div>
+        <div class="sum-item">
+          <span class="sum-lbl">Rcvd (Cr)</span>
+          <span class="sum-val pos" id="sum-rcvd">₹ 0.00</span>
+        </div>
+        <div class="sum-item">
+          <span class="sum-lbl">Pending</span>
+          <span class="sum-val" id="sum-pending">0</span>
+        </div>
+      </div>
+
+      <div class="export-bar">
+        <button type="button" class="btn-export" id="btn-export-csv">⬇ Download CSV (0)</button>
+        <button type="button" class="btn-danger-outline" id="btn-clear-exported" title="Remove already exported entries">🧹 Clear</button>
+      </div>
+
+      <div class="list-header">
+        <h2>Saved Entries</h2>
+        <div class="filter-pills">
+          <button type="button" class="pill active" data-filter="pending">Pending</button>
+          <button type="button" class="pill" data-filter="all">All</button>
+        </div>
+      </div>
+      <div id="entries-list" class="entries-list"></div>
+    </section>
+  </div>
+
+  <!-- Sync Modal -->
+  <div class="modal-backdrop" id="sync-modal" style="display: none;">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🔄 Sync Ledgers &amp; Accounts</h3>
+        <button type="button" class="modal-close" id="btn-close-sync">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint">
+          In desktop <strong>e-Samsara</strong>, go to <strong>Settings → Export Mobile Masters</strong> to download <code>esamsara_masters.json</code>, then upload it here.
+        </p>
+        <button type="button" class="btn-primary full" id="btn-choose-masters">📂 Choose esamsara_masters.json</button>
+        <div class="divider"><span>OR add quick custom ledger/account</span></div>
+        <div class="quick-add">
+          <input type="text" id="quick-ledger-name" placeholder="Ledger / Account Name" />
+          <select id="quick-ledger-group">
+            <option value="Indirect Expenses">Expense Ledger</option>
+            <option value="Indirect Incomes">Income Ledger</option>
+            <option value="Sundry Debtors">Sundry Debtors</option>
+            <option value="Sundry Creditors">Sundry Creditors</option>
+            <option value="Bank Accounts">Bank / UPI Account</option>
+            <option value="Cash-in-hand">Cash Account</option>
+          </select>
+          <button type="button" class="btn-secondary" id="btn-add-quick-ledger">Add</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
