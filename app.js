@@ -1,6 +1,8 @@
 const STORAGE_ENTRIES_KEY = "esamsara_mobile_entries_v1";
 const STORAGE_MASTERS_KEY = "esamsara_mobile_masters_v1";
 const STORAGE_PREFS_KEY = "esamsara_mobile_prefs_v1";
+const STORAGE_LOGS_KEY = "esamsara_mobile_logs_v1";
+const MAX_MOBILE_LOGS = 300;
 
 const DEFAULT_MASTERS = {
   ledgers: [
@@ -24,8 +26,40 @@ const DEFAULT_MASTERS = {
 let masters = loadMasters();
 let entries = loadEntries();
 let prefs = loadPrefs();
+let mobileLogs = loadMobileLogs();
 let currentType = "Payment";
 let currentFilter = "pending";
+
+function loadMobileLogs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_LOGS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function addMobileLog(action, details) {
+  mobileLogs.unshift({
+    timestamp: new Date().toLocaleString("en-IN", {
+      year: "numeric", month: "short", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true
+    }),
+    action,
+    details
+  });
+  if (mobileLogs.length > MAX_MOBILE_LOGS) {
+    mobileLogs = mobileLogs.slice(0, MAX_MOBILE_LOGS);
+  }
+  localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(mobileLogs));
+}
+
+function formatMobileTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+}
 
 function isCashOrBank(l) {
   const g = (l && l.group_name ? l.group_name : "").trim().toLowerCase();
@@ -39,11 +73,12 @@ function loadPrefs() {
       const parsed = JSON.parse(raw);
       return {
         theme: parsed.theme === "dark" ? "dark" : "light",
-        lastAccount: parsed.lastAccount || ""
+        lastAccount: parsed.lastAccount || "",
+        showTimestamps: parsed.showTimestamps !== false
       };
     }
   } catch (e) {}
-  return { theme: "light", lastAccount: "" };
+  return { theme: "light", lastAccount: "", showTimestamps: true };
 }
 
 function savePrefs() {
@@ -263,12 +298,14 @@ function renderEntries() {
     return;
   }
 
-  listEl.innerHTML = sorted.map(e => `
+  listEl.innerHTML = sorted.map(e => {
+    const timeStr = prefs.showTimestamps ? formatMobileTime(e.createdAt || e.updatedAt) : "";
+    return `
     <div class="entry-card ${e.exported ? "exported" : ""}">
       <div class="entry-left">
         <div class="entry-top">
           <span class="badge ${htmlEsc(e.type)}">${htmlEsc(e.type)}</span>
-          <span class="entry-date">${htmlEsc(e.date)}</span>
+          <span class="entry-date">${htmlEsc(e.date)}${timeStr ? ` • 🕒 ${htmlEsc(timeStr)}` : ""}</span>
           ${e.exported ? '<span class="badge exp">Exported</span>' : ""}
         </div>
         <div class="entry-ledger">${htmlEsc(e.ledger)}</div>
@@ -282,7 +319,8 @@ function renderEntries() {
         </div>
       </div>
     </div>
-  `).join("");
+  `;
+  }).join("");
 
   listEl.querySelectorAll("[data-edit]").forEach(btn => {
     btn.onclick = () => startEditEntry(Number(btn.dataset.edit));
@@ -321,9 +359,11 @@ function resetForm() {
 }
 
 function deleteEntry(id) {
+  const target = entries.find(e => e.id === id);
   if (!confirm("Delete this entry?")) return;
   entries = entries.filter(e => e.id !== id);
   saveEntries();
+  if (target) addMobileLog("ENTRY_DELETED", `${target.type}: ${target.ledger} ₹${target.amount} (${target.account})`);
   renderEntries();
 }
 
@@ -357,6 +397,8 @@ function exportPendingCSV() {
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
+  addMobileLog("CSV_EXPORTED", `Downloaded ${pending.length} entries to ${filename}`);
+
   setTimeout(() => {
     if (confirm(`Downloaded ${pending.length} entries to ${filename}.\n\nMark these ${pending.length} entries as Exported so they won't be exported again?`)) {
       const exportedIds = new Set(pending.map(p => p.id));
@@ -372,6 +414,16 @@ function init() {
   document.getElementById("entry-date").value = todayISO();
   renderMastersUI();
   renderEntries();
+
+  const mobileTsCb = document.getElementById("mobile-show-ts");
+  if (mobileTsCb) {
+    mobileTsCb.checked = prefs.showTimestamps !== false;
+    mobileTsCb.onchange = () => {
+      prefs.showTimestamps = mobileTsCb.checked;
+      savePrefs();
+      renderEntries();
+    };
+  }
 
   document.getElementById("btn-toggle-theme").onclick = () => {
     prefs.theme = prefs.theme === "dark" ? "light" : "dark";
@@ -418,9 +470,10 @@ function init() {
 
     if (editId) {
       entries = entries.map(item => item.id === editId
-        ? { ...item, date, type: currentType, account, ledger, amount, narration, exported: false }
+        ? { ...item, date, type: currentType, account, ledger, amount, narration, exported: false, updatedAt: new Date().toISOString() }
         : item
       );
+      addMobileLog("ENTRY_UPDATED", `${currentType}: ${ledger} ₹${amount.toFixed(2)} (${account})`);
     } else {
       entries.push({
         id: Date.now(),
@@ -430,8 +483,10 @@ function init() {
         ledger,
         amount,
         narration,
-        exported: false
+        exported: false,
+        createdAt: new Date().toISOString()
       });
+      addMobileLog("ENTRY_SAVED", `${currentType}: ${ledger} ₹${amount.toFixed(2)} (${account})`);
     }
     saveEntries();
     resetForm();
@@ -458,6 +513,7 @@ function init() {
     if (confirm(`Remove ${expCount} already-exported entries from this phone?`)) {
       entries = entries.filter(e => !e.exported);
       saveEntries();
+      addMobileLog("EXPORTED_CLEARED", `Cleared ${expCount} exported entries`);
       renderEntries();
     }
   };
@@ -496,6 +552,7 @@ function init() {
         saveMasters();
         renderMastersUI();
         syncModal.style.display = "none";
+        addMobileLog("MASTERS_SYNCED", `Synced ${masters.ledgers.length} ledgers & ${masters.accounts.length} Cash/Bank accounts`);
         alert(`✓ Synced ${masters.ledgers.length} Ledgers and ${masters.accounts.length} Cash/Bank Accounts!`);
       } catch (err) {
         alert(`Sync failed: ${err.message}`);
@@ -521,6 +578,49 @@ function init() {
     }
     document.getElementById("quick-ledger-name").value = "";
     alert(`Added "${name}"!`);
+  };
+
+  const logsModal = document.getElementById("logs-modal");
+  function renderMobileLogs() {
+    const box = document.getElementById("mobile-logs-list");
+    if (!box) return;
+    if (mobileLogs.length === 0) {
+      box.innerHTML = `<div style="text-align: center; padding: 18px; color: var(--muted);">No logs yet.</div>`;
+      return;
+    }
+    box.innerHTML = mobileLogs.map(l => `
+      <div style="padding: 8px 4px; border-bottom: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; gap: 6px;">
+          <strong style="color: var(--primary); font-size: 12px;">${htmlEsc(l.action)}</strong>
+          <span style="color: var(--muted); font-size: 11px;">${htmlEsc(l.timestamp)}</span>
+        </div>
+        <div style="margin-top: 2px;">${htmlEsc(l.details)}</div>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("btn-open-logs").onclick = () => {
+    renderMobileLogs();
+    logsModal.style.display = "flex";
+  };
+  document.getElementById("btn-close-logs").onclick = () => { logsModal.style.display = "none"; };
+  document.getElementById("btn-mobile-logs-export").onclick = () => {
+    const json = JSON.stringify(mobileLogs, null, 2);
+    const blob = new Blob([json], { type: "application/json;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `esamsara_mobile_logs_${todayISO()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  document.getElementById("btn-mobile-logs-clear").onclick = () => {
+    if (!confirm("Clear mobile activity logs?")) return;
+    mobileLogs = [];
+    localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(mobileLogs));
+    renderMobileLogs();
   };
 
   if ("serviceWorker" in navigator) {
