@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -13,6 +14,7 @@
   <link rel="apple-touch-icon" href="./logo.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
+
 <body>
   <div class="app-shell">
     <header class="top-bar">
@@ -25,8 +27,9 @@
       </div>
       <div class="top-actions">
         <button type="button" class="btn-icon-top" id="btn-toggle-theme" title="Toggle Light / Dark Mode">🌙</button>
-        <button type="button" class="btn-icon-top" id="btn-open-logs" title="Activity Logs">📜</button>
-        <button type="button" class="btn-sync" id="btn-open-sync" title="Sync Ledgers & Accounts">🔄 Sync</button>
+        <button type="button" class="btn-icon-top" id="btn-hard-refresh"
+          title="Hard Refresh App (keeps saved data)">⚡</button>
+        <button type="button" class="btn-icon-top" id="btn-open-sync" title="Sync Ledgers & Accounts">🔄</button>
       </div>
       <input type="file" id="masters-file-input" accept=".json,application/json" style="display: none;" />
     </header>
@@ -71,7 +74,8 @@
 
         <div class="field">
           <label for="entry-amount">Amount (₹)</label>
-          <input type="number" id="entry-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" required />
+          <input type="number" id="entry-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00"
+            required />
         </div>
 
         <div class="field">
@@ -105,13 +109,15 @@
 
       <div class="export-bar">
         <button type="button" class="btn-export" id="btn-export-csv">⬇ Download CSV (0)</button>
-        <button type="button" class="btn-danger-outline" id="btn-clear-exported" title="Remove already exported entries">🧹 Clear</button>
+        <button type="button" class="btn-danger-outline" id="btn-clear-exported"
+          title="Remove already exported entries">🧹 Clear</button>
       </div>
 
       <div class="list-header">
         <h2>Saved Entries</h2>
         <div style="display: flex; align-items: center; gap: 10px;">
-          <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); cursor: pointer;">
+          <label
+            style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); cursor: pointer;">
             <input type="checkbox" id="mobile-show-ts" checked style="width: 16px; height: 16px;" />
             <span>🕒</span>
           </label>
@@ -125,23 +131,6 @@
     </section>
   </div>
 
-  <!-- Activity Logs Modal -->
-  <div class="modal-backdrop" id="logs-modal" style="display: none;">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h3>📜 Activity Logs</h3>
-        <button type="button" class="modal-close" id="btn-close-logs">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-          <button type="button" class="btn-secondary" id="btn-mobile-logs-export" style="flex: 1; min-height: 40px; font-size: 13px;">⬇ Export JSON</button>
-          <button type="button" class="btn-danger-outline" id="btn-mobile-logs-clear" style="min-height: 40px; font-size: 13px;">🧹 Clear</button>
-        </div>
-        <div id="mobile-logs-list" style="max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 8px; font-size: 13px;"></div>
-      </div>
-    </div>
-  </div>
-
   <!-- Sync Modal -->
   <div class="modal-backdrop" id="sync-modal" style="display: none;">
     <div class="modal-box">
@@ -151,7 +140,8 @@
       </div>
       <div class="modal-body">
         <p class="modal-hint">
-          In desktop <strong>e-Samsara</strong>, go to <strong>Settings → Export Mobile Masters</strong> to download <code>esamsara_masters.json</code>, then upload it here.
+          In desktop <strong>e-Samsara</strong>, go to <strong>Settings → Export Mobile Masters</strong> to download
+          <code>esamsara_masters.json</code>, then upload it here.
         </p>
         <button type="button" class="btn-primary full" id="btn-choose-masters">📂 Choose esamsara_masters.json</button>
         <div class="divider"><span>OR add quick custom ledger/account</span></div>
@@ -173,4 +163,5 @@
 
   <script src="./app.js"></script>
 </body>
+
 </html>

@@ -580,47 +580,23 @@ function init() {
     alert(`Added "${name}"!`);
   };
 
-  const logsModal = document.getElementById("logs-modal");
-  function renderMobileLogs() {
-    const box = document.getElementById("mobile-logs-list");
-    if (!box) return;
-    if (mobileLogs.length === 0) {
-      box.innerHTML = `<div style="text-align: center; padding: 18px; color: var(--muted);">No logs yet.</div>`;
+  document.getElementById("btn-hard-refresh").onclick = async () => {
+    if (!confirm("Hard refresh app to load latest version?\n\n(Your saved entries & synced ledgers will stay safe.)")) {
       return;
     }
-    box.innerHTML = mobileLogs.map(l => `
-      <div style="padding: 8px 4px; border-bottom: 1px solid var(--border);">
-        <div style="display: flex; justify-content: space-between; gap: 6px;">
-          <strong style="color: var(--primary); font-size: 12px;">${htmlEsc(l.action)}</strong>
-          <span style="color: var(--muted); font-size: 11px;">${htmlEsc(l.timestamp)}</span>
-        </div>
-        <div style="margin-top: 2px;">${htmlEsc(l.details)}</div>
-      </div>
-    `).join("");
-  }
-
-  document.getElementById("btn-open-logs").onclick = () => {
-    renderMobileLogs();
-    logsModal.style.display = "flex";
-  };
-  document.getElementById("btn-close-logs").onclick = () => { logsModal.style.display = "none"; };
-  document.getElementById("btn-mobile-logs-export").onclick = () => {
-    const json = JSON.stringify(mobileLogs, null, 2);
-    const blob = new Blob([json], { type: "application/json;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `esamsara_mobile_logs_${todayISO()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  document.getElementById("btn-mobile-logs-clear").onclick = () => {
-    if (!confirm("Clear mobile activity logs?")) return;
-    mobileLogs = [];
-    localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(mobileLogs));
-    renderMobileLogs();
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+    } catch (e) {}
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", String(Date.now()));
+    window.location.replace(url.toString());
   };
 
   if ("serviceWorker" in navigator) {
