@@ -2,7 +2,7 @@
   "name": "e-Samsara Mobile Entry",
   "short_name": "e-Samsara",
   "description": "Offline daily expense, receipt & contra entry app for e-Samsara 2.0",
-  "start_url": "./index.html",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#4f46e5",
